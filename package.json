@@ -5,7 +5,11 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node scripts/smoke.js"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.7.5"
   },
   "engines": {
     "node": ">=16"
