@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<meta name="theme-color" content="#111b21" />
+<title>ChatWave — محادثات فورية</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%2300a884'/><path d='M50 22c-15.5 0-28 11.6-28 26 0 5 1.6 9.7 4.4 13.7L22 82l14.3-4.6c4.1 2.3 8.8 3.6 13.7 3.6 15.5 0 28-11.6 28-26S65.5 22 50 22z' fill='white'/></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+<!-- شاشة الدخول -->
+<div id="authScreen" class="auth-screen hidden">
+  <div class="auth-card">
+    <div class="auth-logo">💬</div>
+    <h1>ChatWave</h1>
+    <p class="auth-sub">محادثات فورية بأسلوب واتساب</p>
+    <div class="tabs">
+      <button class="tab active" data-tab="login">تسجيل الدخول</button>
+      <button class="tab" data-tab="register">حساب جديد</button>
+    </div>
+    <form id="loginForm">
+      <input type="text" id="loginUsername" placeholder="اسم المستخدم" autocomplete="username" required />
+      <input type="password" id="loginPassword" placeholder="كلمة المرور" autocomplete="current-password" required />
+      <button type="submit" class="btn-primary">دخول</button>
+    </form>
+    <form id="registerForm" class="hidden">
+      <input type="text" id="regName" placeholder="الاسم الظاهر" maxlength="50" required />
+      <input type="text" id="regUsername" placeholder="اسم المستخدم (إنجليزي)" pattern="[A-Za-z0-9_.]{3,20}" required />
+      <input type="password" id="regPassword" placeholder="كلمة المرور" autocomplete="new-password" required />
+      <button type="submit" class="btn-primary">إنشاء الحساب</button>
+    </form>
+    <div id="authError" class="auth-error hidden"></div>
+  </div>
+</div>
+
+<!-- التطبيق -->
+<div id="app" class="app hidden">
+  <!-- الشريط الجانبي -->
+  <aside class="sidebar" id="sidebar">
+    <header class="side-header">
+      <img id="myAvatar" class="avatar clickable" alt="صورتي" />
+      <div class="side-header-actions">
+        <button id="btnStatus" title="الحالات" class="icon-btn">◎</button>
+        <button id="btnNewGroup" title="مجموعة جديدة" class="icon-btn">👥</button>
+        <button id="btnDark" title="الوضع الليلي" class="icon-btn">🌙</button>
+        <button id="btnLogout" title="تسجيل خروج" class="icon-btn">⏻</button>
+      </div>
+    </header>
+    <div class="search-box">
+      <input id="searchInput" type="text" placeholder="ابحث أو ابدأ محادثة جديدة…" />
+      <span class="search-icon">🔍</span>
+    </div>
+    <div id="searchResults" class="hidden"></div>
+    <div class="status-tray" id="statusTray"></div>
+    <div id="chatList" class="chat-list"></div>
+  </aside>
+
+  <!-- منطقة المحادثة -->
+  <main class="chat-area" id="chatArea">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-logo">💬</div>
+      <h2>ChatWave Web</h2>
+      <p>أرسل واستلم الرسائل فورًا.<br />اختر محادثة من القائمة أو ابدأ واحدة جديدة.</p>
+      <p class="empty-hint">🔒 اتصال مشفر عبر WebSocket · يعمل على Termux وأي استضافة</p>
+    </div>
+
+    <div class="chat-view hidden" id="chatView">
+      <header class="chat-header">
+        <button class="icon-btn back-btn" id="btnBack">→</button>
+        <img id="chatAvatar" class="avatar clickable" alt="" />
+        <div class="chat-header-info clickable" id="chatInfo">
+          <div class="chat-name" id="chatName"></div>
+          <div class="chat-sub" id="chatSub"></div>
+        </div>
+        <div class="chat-header-actions">
+          <button id="btnAudioCall" class="icon-btn" title="مكالمة صوتية (قريبًا)">📞</button>
+          <button id="btnVideoCall" class="icon-btn" title="مكالمة فيديو (قريبًا)">🎥</button>
+          <button id="btnChatMenu" class="icon-btn" title="خيارات">⋮</button>
+        </div>
+        <div id="chatMenu" class="dropdown hidden">
+          <button id="btnClearChat">🗑️ مسح المحادثة</button>
+        </div>
+      </header>
+
+      <div class="messages" id="messages">
+        <button id="btnLoadMore" class="load-more hidden">تحميل الرسائل الأقدم</button>
+      </div>
+
+      <div id="typingBar" class="typing-bar hidden">يكتب الآن<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>
+
+      <div id="replyBar" class="reply-bar hidden">
+        <div class="reply-preview">
+          <strong id="replyName"></strong>
+          <span id="replyText"></span>
+        </div>
+        <button id="btnCancelReply" class="icon-btn">✕</button>
+      </div>
+
+      <footer class="composer">
+        <button id="btnAttach" class="icon-btn" title="إرفاق">📎</button>
+        <div id="attachMenu" class="dropdown attach-menu hidden">
+          <button data-attach="image">🖼️ صورة / فيديو</button>
+          <button data-attach="audio">🎙️ تسجيل صوتي</button>
+          <button data-attach="file">📄 ملف</button>
+        </div>
+        <input type="file" id="fileInput" class="hidden" />
+        <input type="file" id="imageInput" accept="image/*,video/*" class="hidden" />
+        <textarea id="messageInput" rows="1" placeholder="اكتب رسالة…"></textarea>
+        <button id="btnRecord" class="icon-btn hidden" title="تسجيل صوتي">🎙️</button>
+        <button id="btnSend" class="send-btn" title="إرسال">➤</button>
+      </footer>
+      <div id="recordingBar" class="recording-bar hidden">
+        <span class="rec-dot"></span> جارٍ التسجيل… <span id="recTime">0:00</span>
+        <button id="btnStopRecord" class="btn-primary small">إرسال</button>
+        <button id="btnCancelRecord" class="btn-danger small">إلغاء</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- نوافذ منبثقة -->
+<div id="modalOverlay" class="modal-overlay hidden">
+  <!-- ملف شخصي -->
+  <div id="profileModal" class="modal hidden">
+    <h3>الملف الشخصي</h3>
+    <img id="profileAvatarPreview" class="avatar big" alt="" />
+    <button id="btnChangeAvatar" class="btn-secondary">تغيير الصورة</button>
+    <input type="file" id="avatarInput" accept="image/*" class="hidden" />
+    <label>الاسم</label>
+    <input id="profileName" maxlength="50" />
+    <label>نبذة</label>
+    <input id="profileAbout" maxlength="139" />
+    <div class="modal-actions">
+      <button id="btnSaveProfile" class="btn-primary">حفظ</button>
+      <button class="btn-secondary modal-close">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- محادثة جديدة -->
+  <div id="newChatModal" class="modal hidden">
+    <h3>محادثة جديدة</h3>
+    <input id="userSearchInput" type="text" placeholder="ابحث باسم المستخدم…" />
+    <div id="userList" class="user-list"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary modal-close">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- مجموعة جديدة -->
+  <div id="newGroupModal" class="modal hidden">
+    <h3>مجموعة جديدة</h3>
+    <input id="groupNameInput" type="text" placeholder="اسم المجموعة" maxlength="50" />
+    <div class="group-sub">اختر الأعضاء:</div>
+    <div id="groupUserList" class="user-list"></div>
+    <div class="modal-actions">
+      <button id="btnCreateGroup" class="btn-primary">إنشاء</button>
+      <button class="btn-secondary modal-close">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- معلومات المحادثة -->
+  <div id="infoModal" class="modal hidden">
+    <h3 id="infoTitle"></h3>
+    <img id="infoAvatar" class="avatar big" alt="" />
+    <div id="infoAbout" class="info-about"></div>
+    <div id="infoMembers" class="info-members"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary modal-close">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- عارض الحالات -->
+  <div id="statusModal" class="modal status-modal hidden">
+    <h3 id="statusViewerName"></h3>
+    <div id="statusViewer" class="status-viewer"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary modal-close">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- إنشاء حالة -->
+  <div id="newStatusModal" class="modal hidden">
+    <h3>حالة جديدة</h3>
+    <textarea id="statusText" rows="3" maxlength="200" placeholder="ما الذي يدور في ذهنك؟"></textarea>
+    <div class="color-picker">
+      <button class="color-dot" data-color="#075e54" style="background:#075e54"></button>
+      <button class="color-dot" data-color="#6a0dad" style="background:#6a0dad"></button>
+      <button class="color-dot" data-color="#b91c1c" style="background:#b91c1c"></button>
+      <button class="color-dot" data-color="#0e7490" style="background:#0e7490"></button>
+      <button class="color-dot" data-color="#b45309" style="background:#b45309"></button>
+    </div>
+    <button id="btnStatusImage" class="btn-secondary">إضافة صورة</button>
+    <input type="file" id="statusImageInput" accept="image/*" class="hidden" />
+    <div class="modal-actions">
+      <button id="btnPublishStatus" class="btn-primary">نشر الحالة</button>
+      <button class="btn-secondary modal-close">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- عارض الصور -->
+  <div id="lightbox" class="lightbox hidden">
+    <img id="lightboxImg" alt="" />
+    <button id="lightboxClose" class="icon-btn">✕</button>
+  </div>
+</div>
+
+<audio id="notifSound" preload="auto"
+  src="data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></audio>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
